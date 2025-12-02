@@ -1,0 +1,192 @@
+services:
+  wordpress:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        - USER_ID=${USER_ID:-1000}
+        - GROUP_ID=${GROUP_ID:-1000}
+        - PHP_VERSION=${PHP_VERSION:-8.3}
+        - XDEBUG_ENABLED=${XDEBUG_ENABLED:-false}
+    container_name: ${PROJECT_NAME:-socialfeedwp}_wordpress
+    restart: "no"
+    ports:
+      - "${WORDPRESS_PORT:-8080}:80"
+    environment:
+      # Base de données
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_USER: ${MYSQL_USER:-wordpress}
+      WORDPRESS_DB_PASSWORD: ${MYSQL_PASSWORD:-wordpress}
+      WORDPRESS_DB_NAME: ${MYSQL_DATABASE:-wordpress}
+
+      # Debug
+      WORDPRESS_DEBUG: ${WORDPRESS_DEBUG:-1}
+      WORDPRESS_CONFIG_EXTRA: |
+        define('WP_DEBUG', ${WORDPRESS_DEBUG:-true});
+        define('WP_DEBUG_LOG', ${WORDPRESS_DEBUG_LOG:-true});
+        define('WP_DEBUG_DISPLAY', ${WORDPRESS_DEBUG_DISPLAY:-false});
+        define('SCRIPT_DEBUG', ${SCRIPT_DEBUG:-true});
+        define('SAVEQUERIES', true);
+        define('WP_ENVIRONMENT_TYPE', '${ENVIRONMENT:-development}');
+
+        /* Redis */
+        define('WP_REDIS_HOST', 'redis');
+        define('WP_REDIS_PORT', 6379);
+
+        /* MailHog */
+        define('SMTP_HOST', 'mailhog');
+        define('SMTP_PORT', 1025);
+
+      # PHP
+      PHP_MEMORY_LIMIT: ${PHP_MEMORY_LIMIT:-256M}
+      PHP_UPLOAD_MAX_FILESIZE: ${PHP_UPLOAD_MAX_FILESIZE:-64M}
+      PHP_POST_MAX_SIZE: ${PHP_POST_MAX_SIZE:-64M}
+
+      # Xdebug
+      XDEBUG_MODE: ${XDEBUG_MODE:-debug}
+      XDEBUG_CONFIG: "client_host=host.docker.internal client_port=${XDEBUG_PORT:-9003}"
+      PHP_IDE_CONFIG: "serverName=${PROJECT_NAME:-socialfeedwp}"
+
+    volumes:
+      # WordPress complet
+      - ./wordpress:/var/www/html
+      # Thèmes
+      - ./themes:/var/www/html/wp-content/themes
+      # Plugins
+      - ./plugins:/var/www/html/wp-content/plugins
+      # Uploads
+      - ./uploads:/var/www/html/wp-content/uploads
+      # Configuration PHP personnalisée
+      - ./config/php/custom.ini:/usr/local/etc/php/conf.d/custom.ini:ro
+      # Logs
+      - ./logs/wordpress:/var/log/apache2
+
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - wordpress_network
+
+  db:
+    image: mysql:${MYSQL_VERSION:-8.0}
+    container_name: ${PROJECT_NAME:-socialfeedwp}_db
+    restart: "no"
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-wordpress}
+      MYSQL_USER: ${MYSQL_USER:-wordpress}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-wordpress}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpassword}
+      TZ: ${PHP_TIMEZONE:-America/Montreal}
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./config/mysql/custom.cnf:/etc/mysql/conf.d/custom.cnf:ro
+      - ./logs/mysql:/var/log/mysql
+    ports:
+      - "${MYSQL_PORT:-3306}:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-rootpassword}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    command:
+      - --default-authentication-plugin=mysql_native_password
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --max_allowed_packet=256M
+      - --innodb_buffer_pool_size=512M
+    networks:
+      - wordpress_network
+
+  phpmyadmin:
+    image: phpmyadmin:latest
+    container_name: ${PROJECT_NAME:-socialfeedwp}_phpmyadmin
+    restart: "no"
+    ports:
+      - "${PHPMYADMIN_PORT:-8081}:80"
+    environment:
+      PMA_HOST: db
+      PMA_USER: ${MYSQL_USER:-wordpress}
+      PMA_PASSWORD: ${MYSQL_PASSWORD:-wordpress}
+      UPLOAD_LIMIT: ${PHP_UPLOAD_MAX_FILESIZE:-64M}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpassword}
+      PMA_ARBITRARY: 1
+    depends_on:
+      - db
+    networks:
+      - wordpress_network
+
+  redis:
+    image: redis:alpine
+    container_name: ${PROJECT_NAME:-socialfeedwp}_redis
+    restart: "no"
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    networks:
+      - wordpress_network
+    profiles:
+      - redis
+      - full
+
+  redis-commander:
+    image: rediscommander/redis-commander:latest
+    container_name: ${PROJECT_NAME:-socialfeedwp}_redis_commander
+    restart: "no"
+    environment:
+      REDIS_HOSTS: local:redis:6379
+    ports:
+      - "${REDIS_COMMANDER_PORT:-8082}:8081"
+    depends_on:
+      - redis
+    networks:
+      - wordpress_network
+    profiles:
+      - redis
+      - full
+
+  mailhog:
+    image: mailhog/mailhog:latest
+    container_name: ${PROJECT_NAME:-socialfeedwp}_mailhog
+    restart: "no"
+    ports:
+      - "${MAILHOG_PORT:-8025}:8025"
+      - "${MAILHOG_SMTP_PORT:-1025}:1025"
+    networks:
+      - wordpress_network
+    profiles:
+      - mailhog
+      - full
+
+  # WP-CLI : utilitaire en ligne de commande pour WordPress
+  wpcli:
+    image: wordpress:cli-php${PHP_VERSION:-8.3}
+    container_name: ${PROJECT_NAME:-socialfeedwp}_wpcli
+    user: "${USER_ID:-1000}:${GROUP_ID:-1000}"
+    volumes:
+      - ./wordpress:/var/www/html
+      - ./themes:/var/www/html/wp-content/themes
+      - ./plugins:/var/www/html/wp-content/plugins
+      - ./uploads:/var/www/html/wp-content/uploads
+    environment:
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_USER: ${MYSQL_USER:-wordpress}
+      WORDPRESS_DB_PASSWORD: ${MYSQL_PASSWORD:-wordpress}
+      WORDPRESS_DB_NAME: ${MYSQL_DATABASE:-wordpress}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - wordpress_network
+    profiles:
+      - cli
+
+volumes:
+  db_data:
+    name: ${PROJECT_NAME:-socialfeedwp}_db_data
+  redis_data:
+    name: ${PROJECT_NAME:-socialfeedwp}_redis_data
+
+networks:
+  wordpress_network:
+    name: ${PROJECT_NAME:-socialfeedwp}_network
+    driver: bridge

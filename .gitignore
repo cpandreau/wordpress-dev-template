@@ -1,0 +1,157 @@
+# =============================================================================
+# ENVIRONNEMENT WORDPRESS DOCKER - GITIGNORE
+# =============================================================================
+# Ce repo contient l'infrastructure Docker uniquement.
+# Les thèmes et plugins sont des repos séparés, ignorés ici.
+
+# -----------------------------------------------------------------------------
+# WordPress Core (auto-généré, ne pas versionner)
+# -----------------------------------------------------------------------------
+wordpress/
+!wordpress/.gitkeep
+
+# -----------------------------------------------------------------------------
+# THÈMES ET PLUGINS (REPOS SÉPARÉS - IMPORTANT!)
+# -----------------------------------------------------------------------------
+# Les développeurs clonent leurs propres repos dans ces dossiers.
+# Ces dossiers sont complètement ignorés par ce repo.
+
+# Ignorer tous les thèmes et plugins
+themes/*
+plugins/*
+uploads/*
+
+# Mais garder les dossiers vides avec .gitkeep
+!themes/.gitkeep
+!plugins/.gitkeep
+!uploads/.gitkeep
+
+# Exception : Vous pouvez garder un thème/plugin exemple si besoin
+# !themes/theme-example/
+# !plugins/plugin-example/
+
+# -----------------------------------------------------------------------------
+# Base de données et sauvegardes
+# -----------------------------------------------------------------------------
+*.sql
+*.sql.gz
+backups/*
+!backups/.gitkeep
+
+# -----------------------------------------------------------------------------
+# Environnement local et secrets
+# -----------------------------------------------------------------------------
+.env
+.env.local
+.env.*.local
+
+# Ne pas ignorer .env.example (c'est un template)
+!.env.example
+
+# -----------------------------------------------------------------------------
+# Logs
+# -----------------------------------------------------------------------------
+logs/*
+!logs/.gitkeep
+!logs/wordpress/.gitkeep
+!logs/mysql/.gitkeep
+!logs/scripts/.gitkeep
+*.log
+
+# -----------------------------------------------------------------------------
+# Système d'exploitation
+# -----------------------------------------------------------------------------
+# MacOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Windows
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# Linux
+.directory
+.Trash-*
+
+# -----------------------------------------------------------------------------
+# IDEs et éditeurs
+# -----------------------------------------------------------------------------
+# VSCode
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# PHPStorm / IntelliJ
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# Sublime Text
+*.sublime-project
+*.sublime-workspace
+
+# Vim
+*.swp
+*.swo
+*~
+.netrwhist
+
+# Emacs
+*~
+\#*\#
+.\#*
+
+# -----------------------------------------------------------------------------
+# Fichiers temporaires et cache
+# -----------------------------------------------------------------------------
+*.tmp
+*.temp
+*.cache
+.cache/
+tmp/
+temp/
+
+# Node.js (si utilisé dans les thèmes/plugins)
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+package-lock.json
+yarn.lock
+
+# Composer (PHP)
+vendor/
+composer.lock
+
+# -----------------------------------------------------------------------------
+# WordPress spécifique
+# -----------------------------------------------------------------------------
+wp-config.php
+.htaccess
+sitemap.xml
+sitemap.xml.gz
+
+# WordPress debug log
+wp-content/debug.log
+
+# -----------------------------------------------------------------------------
+# Docker
+# -----------------------------------------------------------------------------
+docker-compose.override.yml
+
+# -----------------------------------------------------------------------------
+# Divers
+# -----------------------------------------------------------------------------
+.sass-cache/
+*.map
+*.bak
+*.orig
